@@ -423,7 +423,7 @@
             fireBtn.disabled = true;
         }
 
-        // Artificial Intelligence Logic
+        // Artificial Intelligence Logic (NERFED)
         function playAITurn() {
             if (!gameActive || currentTurn !== 1) return;
 
@@ -433,8 +433,8 @@
             let bestShot = { angle: 135, power: 50 };
             let minError = Infinity;
 
-            // AI simulates 60 random shots to try and find a good trajectory
-            for (let i = 0; i < 60; i++) {
+            // AI simulates only 15 random shots to lower accuracy
+            for (let i = 0; i < 15; i++) {
                 let testAngle = 90 + Math.random() * 80; // 90 to 170 degrees (aiming left)
                 let testPower = 20 + Math.random() * 80;
 
@@ -467,12 +467,16 @@
                 
                 if (error < minError) {
                     minError = error;
-                    bestShot = { angle: Math.round(testAngle), power: Math.round(testPower) };
+                    bestShot = { angle: testAngle, power: testPower };
                 }
             }
 
-            shooter.angle = bestShot.angle;
-            shooter.power = bestShot.power;
+            // Introduce slight random "human error" to the best shot (+/- 3 degrees and power)
+            let errorAngle = (Math.random() - 0.5) * 6;
+            let errorPower = (Math.random() - 0.5) * 6;
+
+            shooter.angle = Math.max(90, Math.min(180, Math.round(bestShot.angle + errorAngle)));
+            shooter.power = Math.max(10, Math.min(100, Math.round(bestShot.power + errorPower)));
             updateUI();
 
             setTimeout(() => {
@@ -651,7 +655,7 @@
         let scoreP1 = 0, scoreP2 = 0;
         const WIN_SCORE = 5;
         
-        let ball = {x:0, y:0, vx:0, vy:0, radius:8, speed:5};
+        let ball = {x:0, y:0, vx:0, vy:0, radius:8, speed:3};
         let p1 = {x:0, y:0, w:10, h:80, dy:0, speed:6};
         let p2 = {x:0, y:0, w:10, h:80, speed:4.5};
 
@@ -665,9 +669,11 @@
         }
 
         function resetBall() {
-            ball.x = canvas.width / 2; ball.y = canvas.height / 2;
-            ball.speed = 5;
-            ball.vx = (Math.random() > 0.5 ? 1 : -1) * ball.speed;
+            // FIX: Spawn on the right (AI side) and serve left (Human side) at a slower speed
+            ball.x = canvas.width - 40; 
+            ball.y = canvas.height / 2;
+            ball.speed = 3; 
+            ball.vx = -ball.speed; // always move left towards player initially
             ball.vy = (Math.random() * 2 - 1) * ball.speed;
         }
 
