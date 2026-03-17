@@ -1,0 +1,21 @@
+{
+  "name": "Game Center 5",
+  "short_name": "GameCenter5",
+  "description": "A collection of 3 classic games: Artillery Tanks, Pong, and Memory Match.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#2c3e50",
+  "theme_color": "#2c3e50",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

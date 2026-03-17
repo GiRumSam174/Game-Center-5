@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#2c3e50">
+    <title>Game Center 5</title>
+
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --text-color: white;
+            --accent: #f1c40f;
+            --header-bg: rgba(0,0,0,0.3);
+        }
+
+        * { box-sizing: border-box; touch-action: manipulation; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100vh; /* Fallback for older browsers */
+            height: 100dvh; /* Dynamic height fixes mobile taskbar cutoff */
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; 
+            overscroll-behavior: none;
+            padding-bottom: env(safe-area-inset-bottom); /* iOS bottom bar safe area */
+        }
+
+        /* --- VIEWS & LAYOUT --- */
+        .view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+        .view.active { display: flex; }
+
+        header {
+            flex: 0 0 50px;
+            display: grid; 
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            padding: 0 15px;
+            background: var(--header-bg);
+            font-size: 16px;
+            font-weight: bold;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .header-btn {
+            background: var(--accent); color: #2c3e50;
+            border: none; border-radius: 5px;
+            padding: 5px 15px;
+            font-size: 14px; font-weight: bold; cursor: pointer;
+            justify-self: end;
+        }
+
+        /* --- MAIN MENU --- */
+        #menu-view {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            background: linear-gradient(135deg, #2c3e50 0%, #1a252f 100%);
+        }
+        h1 { font-size: 3rem; margin-bottom: 10px; color: var(--accent); text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .subtitle { font-size: 1.2rem; margin-bottom: 40px; color: #bdc3c7; }
+        
+        .menu-btn {
+            background: white; color: #2c3e50;
+            border: none; padding: 15px 30px; margin: 10px;
+            font-size: 1.2rem; font-weight: bold; border-radius: 50px;
+            width: 80%; max-width: 300px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            cursor: pointer; transition: transform 0.1s;
+        }
+        .menu-btn:active { transform: scale(0.95); }
+
+        /* --- MODAL SYSTEM --- */
+        #modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none; justify-content: center; align-items: center;
+            z-index: 1000; backdrop-filter: blur(2px);
+        }
+        #modal-box {
+            background: white; color: #333;
+            padding: 25px; border-radius: 12px;
+            width: 85%; max-width: 320px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        #modal-box h2 { margin-top: 0; color: #2c3e50; }
+        .modal-btn-row { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+        .modal-btn { border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; flex: 1; }
+        .btn-primary { background: #3498db; color: white; }
+        .btn-secondary { background: #e74c3c; color: white; }
+
+        /* --- GAME CONTAINERS --- */
+        .game-container {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f0f1a; position: relative;
+        }
+        
+        canvas {
+            background-color: #000;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .score-ui {
+            position: absolute; top: 15px; font-weight: bold; font-size: 1.5rem; text-shadow: 2px 2px 0 #000; z-index: 10; pointer-events: none; width: 100%; text-align: center;
+        }
+
+        /* --- TANK GAME SPECIFIC --- */
+        #tank-view .game-container { background: #87CEEB; } /* Sky Blue */
+        #tank-ui-panel {
+            width: 100%; max-width: 800px; background: #1a252f; 
+            padding: 15px;
+            padding-bottom: calc(15px + env(safe-area-inset-bottom)); /* Add extra padding for iPhone bar */
+            display: grid;
+            grid-template-columns: 1fr 1fr auto; gap: 15px; align-items: center;
+            border-top: 3px solid #f1c40f;
+        }
+        .tank-control { display: flex; flex-direction: column; font-size: 0.9rem; font-weight: bold; }
+        .tank-control input { width: 100%; margin-top: 5px; cursor: pointer; }
+        .tank-control input:disabled { opacity: 0.5; cursor: not-allowed; }
+        #fire-btn {
+            background: #e74c3c; color: white; border: 2px solid #c0392b; border-radius: 8px;
+            padding: 10px 20px; font-size: 1.2rem; font-weight: bold; cursor: pointer;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.5); box-shadow: 0 4px 0 #c0392b;
+        }
+        #fire-btn:active { transform: translateY(4px); box-shadow: none; }
+        #fire-btn:disabled { background: #7f8c8d !important; border-color: #95a5a6 !important; box-shadow: 0 4px 0 #95a5a6 !important; cursor: not-allowed; }
+        .tank-hud {
+            position: absolute; top: 10px; width: 100%; display: flex; justify-content: space-between; padding: 0 20px;
+            font-weight: bold; font-size: 1.2rem; text-shadow: 2px 2px 0 #000; pointer-events: none;
+        }
+
+        /* --- MEMORY MATCH SPECIFIC --- */
+        #memory-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 10px;
+            width: 95vw;
+            max-width: 400px;
+            aspect-ratio: 4/5;
+        }
+        .mem-card {
+            background-color: #34495e;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            cursor: pointer;
+            transition: transform 0.3s, background-color 0.3s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            user-select: none;
+        }
+        .mem-card.flipped {
+            background-color: white;
+            transform: rotateY(180deg);
+        }
+        .mem-card.matched {
+            background-color: #2ecc71;
+            transform: rotateY(180deg);
+            opacity: 0.8;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="modal-overlay">
+        <div id="modal-box">
+            <h2 id="modal-title">Title</h2>
+            <div id="modal-content">Content</div>
+            <div class="modal-btn-row" id="modal-actions"></div>
+        </div>
+    </div>
+
+    <div id="menu-view" class="view active">
+        <h1>Game Center 5</h1>
+        <div class="subtitle">Classic Edition</div>
+        <button class="menu-btn" onclick="App.startTank()">Artillery Tanks</button>
+        <button class="menu-btn" onclick="App.startPong()">Pong</button>
+        <button class="menu-btn" onclick="App.startMemory()">Memory Match</button>
+    </div>
+
+    <div id="tank-view" class="view">
+        <header style="background: #27ae60;">
+            <div style="color:#fff">ARTILLERY TANKS</div>
+            <div></div>
+            <button class="header-btn" onclick="App.returnToMenu()">Menu</button>
+        </header>
+        <div class="game-container" id="tank-container">
+            <div class="tank-hud">
+                <div style="color: #3498db;">YOU: <span id="tank-hp-1">100</span></div>
+                <div style="text-align: center; color: white;">WIND<br><span id="wind-display">--</span></div>
+                <div style="color: #e74c3c;">CPU: <span id="tank-hp-2">100</span></div>
+            </div>
+            <canvas id="tankCanvas" style="background: transparent; box-shadow: none;"></canvas>
+            
+            <div id="tank-ui-panel">
+                <div class="tank-control">
+                    <label>ANGLE: <span id="angle-val">45</span>°</label>
+                    <input type="range" id="angle-slider" min="0" max="180" value="45">
+                </div>
+                <div class="tank-control">
+                    <label>POWER: <span id="power-val">50</span></label>
+                    <input type="range" id="power-slider" min="10" max="100" value="50">
+                </div>
+                <button id="fire-btn" onclick="TankGame.fire()">FIRE</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pong-view" class="view">
+        <header style="background: #2c3e50;">
+            <div style="color:#3498db">PONG</div>
+            <div></div>
+            <button class="header-btn" onclick="App.returnToMenu()">Menu</button>
+        </header>
+        <div class="game-container" id="pong-container">
+            <div class="score-ui" style="display:flex; justify-content:space-around; width:80%;">
+                <span style="color:#3498db">YOU: <span id="pong-score-p1">0</span></span>
+                <span style="color:#e74c3c">AI: <span id="pong-score-p2">0</span></span>
+            </div>
+            <canvas id="pongCanvas" width="600" height="400"></canvas>
+            <p style="color:#7f8c8d; font-size:0.8rem; margin-top:20px;">Drag paddle or use Up/Down Keys</p>
+        </div>
+    </div>
+
+    <div id="memory-view" class="view">
+        <header style="background: #8e44ad;">
+            <div style="color:#ecf0f1">MEMORY MATCH</div>
+            <div></div>
+            <button class="header-btn" onclick="App.returnToMenu()">Menu</button>
+        </header>
+        <div class="game-container" id="memory-container" style="background: #2c3e50;">
+            <div class="score-ui" style="position:relative; margin-bottom:10px;">MOVES: <span id="memory-score">0</span></div>
+            <div id="memory-board"></div>
+        </div>
+    </div>
+
+<script>
+    /** APP CONTROLLER **/
+    const App = {
+        currentView: 'menu',
+        setView: (id) => {
+            document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            App.currentView = id.split('-view')[0];
+        },
+        startTank: () => { App.setView('tank-view'); TankGame.init(); },
+        startPong: () => { App.setView('pong-view'); Pong.init(); },
+        startMemory: () => { App.setView('memory-view'); Memory.init(); },
+        returnToMenu: () => {
+            TankGame.stop();
+            Pong.stop();
+            Modal.hide(); 
+            App.setView('menu-view');
+        }
+    };
+
+    /** MODAL SYSTEM **/
+    const Modal = {
+        el: document.getElementById('modal-overlay'),
+        title: document.getElementById('modal-title'),
+        content: document.getElementById('modal-content'),
+        actions: document.getElementById('modal-actions'),
+        show: (title, html, buttons = []) => {
+            Modal.title.innerText = title;
+            Modal.content.innerHTML = html;
+            Modal.actions.innerHTML = '';
+            buttons.forEach(btn => {
+                const b = document.createElement('button');
+                b.className = `modal-btn ${btn.cls || 'btn-primary'}`;
+                b.innerText = btn.text;
+                b.onclick = () => { if(btn.onClick) btn.onClick(); if(btn.close !== false) Modal.hide(); };
+                Modal.actions.appendChild(b);
+            });
+            Modal.el.style.display = 'flex';
+        },
+        hide: () => { Modal.el.style.display = 'none'; }
+    };
+
+    /** GAME 1: ARTILLERY TANKS **/
+    const TankGame = (() => {
+        const canvas = document.getElementById('tankCanvas');
+        const ctx = canvas.getContext('2d');
+        const angleSlider = document.getElementById('angle-slider');
+        const powerSlider = document.getElementById('power-slider');
+        const angleVal = document.getElementById('angle-val');
+        const powerVal = document.getElementById('power-val');
+        const fireBtn = document.getElementById('fire-btn');
+        const windDisplay = document.getElementById('wind-display');
+        const hp1Display = document.getElementById('tank-hp-1');
+        const hp2Display = document.getElementById('tank-hp-2');
+
+        let reqId, gameActive = false;
+        let terrain = [];
+        let tanks = [];
+        let currentTurn = 0; // 0 for human, 1 for AI
+        let projectile = null;
+        let particles = [];
+        let wind = 0;
+        const gravity = 0.2;
+
+        function resize() {
+            let container = document.getElementById('tank-container');
+            // Canvas takes remaining height above the UI panel
+            canvas.width = Math.min(container.clientWidth, 800);
+            canvas.height = container.clientHeight - document.getElementById('tank-ui-panel').clientHeight;
+        }
+
+        function generateTerrain() {
+            terrain = new Array(canvas.width);
+            let offset = Math.random() * 1000;
+            let baseHeight = canvas.height * 0.6;
+            for(let x = 0; x < canvas.width; x++) {
+                let y = Math.sin(x/100 + offset) * 40 + Math.sin(x/40 + offset) * 15 + baseHeight;
+                terrain[x] = y;
+            }
+        }
+
+        function init() {
+            resize();
+            generateTerrain();
+            
+            tanks = [
+                { id: 1, x: canvas.width * 0.15, y: 0, w: 30, h: 15, hp: 100, color: '#3498db', angle: 45, power: 50 },
+                { id: 2, x: canvas.width * 0.85, y: 0, w: 30, h: 15, hp: 100, color: '#e74c3c', angle: 135, power: 50 }
+            ];
+            
+            tanks.forEach(t => t.y = terrain[Math.floor(t.x)] - t.h);
+
+            currentTurn = 0;
+            projectile = null;
+            particles = [];
+            gameActive = true;
+            generateWind();
+            updateUI();
+            
+            if(reqId) cancelAnimationFrame(reqId);
+            loop();
+        }
+
+        function generateWind() {
+            wind = (Math.random() - 0.5) * 0.15; // Range -0.075 to +0.075
+            let arrow = wind > 0 ? '►' : '◄';
+            let str = Math.abs(Math.round(wind * 100));
+            windDisplay.innerText = `${str} ${arrow}`;
+        }
+
+        function updateUI() {
+            let activeTank = tanks[currentTurn];
+            let isAI = (currentTurn === 1);
+
+            angleSlider.value = activeTank.angle;
+            powerSlider.value = activeTank.power;
+            angleVal.innerText = activeTank.angle;
+            powerVal.innerText = activeTank.power;
+            
+            hp1Display.innerText = Math.max(0, Math.round(tanks[0].hp));
+            hp2Display.innerText = Math.max(0, Math.round(tanks[1].hp));
+
+            // Apply specific UI rules based on whose turn it is
+            angleSlider.disabled = isAI;
+            powerSlider.disabled = isAI;
+
+            fireBtn.style.background = activeTank.color;
+            fireBtn.style.borderColor = activeTank.color;
+            
+            if (isAI) {
+                fireBtn.innerText = "CPU AIMING...";
+                fireBtn.disabled = true; // Block human from firing for the CPU
+            } else {
+                fireBtn.innerText = "FIRE!";
+                fireBtn.disabled = projectile !== null;
+            }
+        }
+
+        // Handle slider inputs (Only when Human's turn)
+        angleSlider.oninput = function() {
+            if(currentTurn === 0) {
+                tanks[0].angle = parseInt(this.value);
+                angleVal.innerText = this.value;
+            }
+        };
+        powerSlider.oninput = function() {
+            if(currentTurn === 0) {
+                tanks[0].power = parseInt(this.value);
+                powerVal.innerText = this.value;
+            }
+        };
+
+        function fire() {
+            if(projectile !== null) return;
+            
+            let tank = tanks[currentTurn];
+            let rad = (Math.PI / 180) * tank.angle;
+            let vel = (tank.power / 100) * 15; 
+            
+            projectile = {
+                x: tank.x,
+                y: tank.y - 5,
+                vx: Math.cos(rad) * vel,
+                vy: -Math.sin(rad) * vel, 
+                radius: 3
+            };
+            
+            fireBtn.disabled = true;
+        }
+
+        // Artificial Intelligence Logic
+        function playAITurn() {
+            if (!gameActive || currentTurn !== 1) return;
+
+            let target = tanks[0];
+            let shooter = tanks[1];
+
+            let bestShot = { angle: 135, power: 50 };
+            let minError = Infinity;
+
+            // AI simulates 60 random shots to try and find a good trajectory
+            for (let i = 0; i < 60; i++) {
+                let testAngle = 90 + Math.random() * 80; // 90 to 170 degrees (aiming left)
+                let testPower = 20 + Math.random() * 80;
+
+                let rad = (Math.PI / 180) * testAngle;
+                let vel = (testPower / 100) * 15;
+                
+                let px = shooter.x;
+                let py = shooter.y - 5;
+                let vx = Math.cos(rad) * vel;
+                let vy = -Math.sin(rad) * vel;
+                let simHitX = px;
+
+                for (let step = 0; step < 250; step++) {
+                    vx += wind;
+                    vy += gravity;
+                    px += vx;
+                    py += vy;
+
+                    if (px < 0 || px > canvas.width) {
+                        simHitX = px;
+                        break;
+                    }
+                    if (px >= 0 && px < canvas.width && py >= terrain[Math.floor(px)]) {
+                        simHitX = px;
+                        break;
+                    }
+                }
+
+                let error = Math.abs(simHitX - target.x);
+                
+                if (error < minError) {
+                    minError = error;
+                    bestShot = { angle: Math.round(testAngle), power: Math.round(testPower) };
+                }
+            }
+
+            shooter.angle = bestShot.angle;
+            shooter.power = bestShot.power;
+            updateUI();
+
+            setTimeout(() => {
+                if(gameActive) fire();
+            }, 600);
+        }
+
+        function createExplosion(x, y, radius) {
+            for(let tx = Math.floor(x - radius); tx <= Math.ceil(x + radius); tx++) {
+                if(tx >= 0 && tx < terrain.length) {
+                    let dy = Math.sqrt(radius*radius - (tx - x)*(tx - x));
+                    terrain[tx] = Math.max(terrain[tx], y + dy);
+                }
+            }
+
+            tanks.forEach(t => {
+                let dist = Math.hypot(t.x - x, (t.y + t.h/2) - y);
+                if(dist < radius + 15) {
+                    let damage = Math.max(10, (radius + 15 - dist) * 1.5);
+                    t.hp -= damage;
+                }
+            });
+
+            for(let i=0; i<30; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 1.0,
+                    color: Math.random() > 0.5 ? '#e67e22' : '#e74c3c'
+                });
+            }
+        }
+
+        function stop() { gameActive = false; if(reqId) cancelAnimationFrame(reqId); }
+
+        function checkWin() {
+            if(tanks[0].hp <= 0 && tanks[1].hp <= 0) {
+                gameActive = false; Modal.show("Draw!", "<p>Mutual Destruction!</p>", [{text:"Rematch", onClick:init}]);
+            } else if (tanks[0].hp <= 0) {
+                gameActive = false; Modal.show("You Lose!", "<p>The CPU has destroyed your tank.</p>", [{text:"Try Again", onClick:init}]);
+            } else if (tanks[1].hp <= 0) {
+                gameActive = false; Modal.show("You Win!", "<p>You destroyed the CPU tank!</p>", [{text:"Play Again", onClick:init}]);
+            } else {
+                currentTurn = currentTurn === 0 ? 1 : 0;
+                generateWind();
+                updateUI();
+                
+                if (currentTurn === 1) {
+                    setTimeout(playAITurn, 1000);
+                }
+            }
+        }
+
+        function loop() {
+            if (!gameActive) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Sky
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Terrain Grass
+            ctx.fillStyle = '#27ae60';
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            for(let x=0; x<canvas.width; x++) { ctx.lineTo(x, terrain[x]); }
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.fill();
+
+            // Terrain Dirt
+            ctx.fillStyle = '#8e44ad';
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = 'source-over';
+            
+            // Re-draw grass layer
+            ctx.fillStyle = '#2ecc71';
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            for(let x=0; x<canvas.width; x++) { ctx.lineTo(x, terrain[x] + 4); }
+            for(let x=canvas.width-1; x>=0; x--) { ctx.lineTo(x, terrain[x]); }
+            ctx.fill();
+
+            // Update & Draw Tanks
+            tanks.forEach(t => {
+                let groundY = terrain[Math.floor(t.x)];
+                if (t.y + t.h < groundY) { t.y += 2; }
+                if (t.y + t.h > groundY) { t.y = groundY - t.h; }
+
+                ctx.fillStyle = t.color;
+                ctx.fillRect(t.x - t.w/2, t.y, t.w, t.h);
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, 8, 0, Math.PI, true);
+                ctx.fill();
+                
+                let rad = (Math.PI / 180) * t.angle;
+                ctx.strokeStyle = '#2c3e50';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(t.x, t.y - 2);
+                ctx.lineTo(t.x + Math.cos(rad) * 15, t.y - 2 - Math.sin(rad) * 15);
+                ctx.stroke();
+            });
+
+            // Update & Draw Projectile
+            if (projectile) {
+                projectile.vx += wind;
+                projectile.vy += gravity;
+                projectile.x += projectile.vx;
+                projectile.y += projectile.vy;
+
+                ctx.fillStyle = '#333';
+                ctx.beginPath();
+                ctx.arc(projectile.x, projectile.y, projectile.radius, 0, Math.PI*2);
+                ctx.fill();
+
+                particles.push({
+                    x: projectile.x, y: projectile.y,
+                    vx: 0, vy: 0, life: 0.5, color: 'rgba(255,255,255,0.5)'
+                });
+
+                let hit = false;
+                if(projectile.x < 0 || projectile.x > canvas.width) hit = true;
+                if(projectile.x >= 0 && projectile.x < canvas.width) {
+                    if(projectile.y >= terrain[Math.floor(projectile.x)]) hit = true;
+                }
+                tanks.forEach(t => {
+                    if(projectile.x > t.x - t.w/2 && projectile.x < t.x + t.w/2 && 
+                       projectile.y > t.y && projectile.y < t.y + t.h) {
+                        hit = true;
+                    }
+                });
+
+                if(hit) {
+                    createExplosion(projectile.x, projectile.y, 30);
+                    projectile = null;
+                    updateUI();
+                    setTimeout(checkWin, 1000); 
+                }
+            }
+
+            // Particles
+            for(let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                
+                if(p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1.0;
+                }
+            }
+
+            reqId = requestAnimationFrame(loop);
+        }
+
+        return { init, stop, fire };
+    })();
+
+    /** GAME 2: PONG **/
+    const Pong = (() => {
+        const canvas = document.getElementById('pongCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreP1Display = document.getElementById('pong-score-p1');
+        const scoreP2Display = document.getElementById('pong-score-p2');
+
+        let reqId, gameActive = false;
+        let scoreP1 = 0, scoreP2 = 0;
+        const WIN_SCORE = 5;
+        
+        let ball = {x:0, y:0, vx:0, vy:0, radius:8, speed:5};
+        let p1 = {x:0, y:0, w:10, h:80, dy:0, speed:6};
+        let p2 = {x:0, y:0, w:10, h:80, speed:4.5};
+
+        const keys = { ArrowUp: false, ArrowDown: false };
+        let touchY = null;
+
+        function resize() {
+            let container = document.getElementById('pong-container');
+            canvas.width = Math.min(container.clientWidth - 20, 800);
+            canvas.height = Math.min(container.clientHeight - 100, 500);
+        }
+
+        function resetBall() {
+            ball.x = canvas.width / 2; ball.y = canvas.height / 2;
+            ball.speed = 5;
+            ball.vx = (Math.random() > 0.5 ? 1 : -1) * ball.speed;
+            ball.vy = (Math.random() * 2 - 1) * ball.speed;
+        }
+
+        function init() {
+            resize();
+            p1.x = 20; p1.y = canvas.height/2 - p1.h/2;
+            p2.x = canvas.width - 30; p2.y = canvas.height/2 - p2.h/2;
+            scoreP1 = 0; scoreP2 = 0; scoreP1Display.innerText = 0; scoreP2Display.innerText = 0;
+            resetBall();
+            gameActive = true;
+            if(reqId) cancelAnimationFrame(reqId);
+            loop();
+        }
+
+        function stop() { gameActive = false; if(reqId) cancelAnimationFrame(reqId); }
+
+        function checkWin() {
+            if (scoreP1 >= WIN_SCORE) {
+                gameActive = false; Modal.show("You Win!", `<p>You beat the AI ${scoreP1}-${scoreP2}!</p>`, [{text:"Play Again", onClick:init}]);
+            } else if (scoreP2 >= WIN_SCORE) {
+                gameActive = false; Modal.show("Game Over", `<p>The AI wins ${scoreP2}-${scoreP1}.</p>`, [{text:"Try Again", onClick:init}]);
+            }
+        }
+
+        function loop() {
+            if (!gameActive) return;
+            
+            // P1 Movement
+            if (touchY !== null) {
+                p1.y += (touchY - p1.h/2 - p1.y) * 0.2;
+            } else {
+                if (keys.ArrowUp) p1.y -= p1.speed;
+                if (keys.ArrowDown) p1.y += p1.speed;
+            }
+            if (p1.y < 0) p1.y = 0; if (p1.y + p1.h > canvas.height) p1.y = canvas.height - p1.h;
+
+            // AI (P2) Movement
+            let targetY = ball.y - p2.h/2;
+            if (p2.y < targetY - 10) p2.y += p2.speed;
+            else if (p2.y > targetY + 10) p2.y -= p2.speed;
+            if (p2.y < 0) p2.y = 0; if (p2.y + p2.h > canvas.height) p2.y = canvas.height - p2.h;
+
+            // Ball Movement
+            ball.x += ball.vx; ball.y += ball.vy;
+
+            // Wall bounce
+            if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
+                ball.vy *= -1;
+                // prevent sticking
+                if(ball.y - ball.radius < 0) ball.y = ball.radius;
+                else ball.y = canvas.height - ball.radius;
+            }
+
+            // Paddle bounce
+            let hitPaddle = (paddle, isP1) => {
+                if (ball.x + ball.radius > paddle.x && ball.x - ball.radius < paddle.x + paddle.w &&
+                    ball.y + ball.radius > paddle.y && ball.y - ball.radius < paddle.y + paddle.h) {
+                    
+                    ball.speed += 0.5; 
+                    
+                    let hitPoint = (ball.y - (paddle.y + paddle.h/2)) / (paddle.h/2);
+                    hitPoint = Math.max(-0.9, Math.min(0.9, hitPoint)); // clamp to fix NaN bug
+                    
+                    ball.vy = hitPoint * ball.speed;
+                    ball.vx = (isP1 ? 1 : -1) * Math.sqrt(ball.speed * ball.speed - ball.vy * ball.vy);
+                }
+            };
+            
+            if (ball.vx < 0) hitPaddle(p1, true); else hitPaddle(p2, false);
+
+            // Scoring
+            if (ball.x < 0) { scoreP2++; scoreP2Display.innerText = scoreP2; resetBall(); checkWin(); }
+            else if (ball.x > canvas.width) { scoreP1++; scoreP1Display.innerText = scoreP1; resetBall(); checkWin(); }
+
+            // Draw
+            ctx.fillStyle = '#1e272e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Net
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            for(let i=0; i<canvas.height; i+=30) ctx.fillRect(canvas.width/2 - 2, i, 4, 15);
+
+            ctx.fillStyle = '#3498db'; ctx.fillRect(p1.x, p1.y, p1.w, p1.h);
+            ctx.fillStyle = '#e74c3c'; ctx.fillRect(p2.x, p2.y, p2.w, p2.h);
+            
+            ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2); ctx.fill();
+
+            reqId = requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('keydown', e => {
+            if(App.currentView !== 'pong') return;
+            if(e.code === 'ArrowUp') keys.ArrowUp = true; if(e.code === 'ArrowDown') keys.ArrowDown = true;
+        });
+        window.addEventListener('keyup', e => {
+            if(App.currentView !== 'pong') return;
+            if(e.code === 'ArrowUp') keys.ArrowUp = false; if(e.code === 'ArrowDown') keys.ArrowDown = false;
+        });
+
+        canvas.addEventListener('touchstart', e => { if(App.currentView !== 'pong') return; e.preventDefault(); let rect = canvas.getBoundingClientRect(); touchY = e.touches[0].clientY - rect.top; }, {passive:false});
+        canvas.addEventListener('touchmove', e => { if(App.currentView !== 'pong') return; e.preventDefault(); let rect = canvas.getBoundingClientRect(); touchY = e.touches[0].clientY - rect.top; }, {passive:false});
+        canvas.addEventListener('touchend', e => { if(App.currentView !== 'pong') return; e.preventDefault(); touchY = null; }, {passive:false});
+
+        return { init, stop };
+    })();
+
+    /** GAME 3: MEMORY MATCH **/
+    const Memory = (() => {
+        const board = document.getElementById('memory-board');
+        const scoreDisplay = document.getElementById('memory-score');
+        const emojis = ['🚀','👽','👾','🍕','🎸','🕹️','🏆','🎲','🔥','💎'];
+        
+        let cards = [], flippedCards = [], matchedPairs = 0, moves = 0;
+        let lockBoard = false;
+
+        function init() {
+            board.innerHTML = '';
+            cards = []; flippedCards = []; matchedPairs = 0; moves = 0;
+            scoreDisplay.innerText = moves;
+            lockBoard = false;
+
+            let gameEmojis = emojis.slice(0, 8);
+            let deck = [...gameEmojis, ...gameEmojis];
+            deck.sort(() => Math.random() - 0.5);
+
+            deck.forEach((emoji, index) => {
+                const card = document.createElement('div');
+                card.classList.add('mem-card');
+                card.dataset.val = emoji;
+                card.dataset.index = index;
+                card.innerText = '❓';
+                card.onclick = () => flipCard(card);
+                board.appendChild(card);
+                cards.push(card);
+            });
+        }
+
+        function flipCard(card) {
+            if (lockBoard || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+            card.classList.add('flipped');
+            card.innerText = card.dataset.val;
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                moves++;
+                scoreDisplay.innerText = moves;
+                checkForMatch();
+            }
+        }
+
+        function checkForMatch() {
+            let isMatch = flippedCards[0].dataset.val === flippedCards[1].dataset.val;
+            if (isMatch) disableCards();
+            else unflipCards();
+        }
+
+        function disableCards() {
+            flippedCards[0].classList.add('matched');
+            flippedCards[1].classList.add('matched');
+            matchedPairs++;
+            flippedCards = [];
+
+            if (matchedPairs === 8) {
+                setTimeout(() => {
+                    Modal.show("You Win!", `<p>All pairs found in ${moves} moves!</p>`, [{text:"Play Again", onClick:init}]);
+                }, 500);
+            }
+        }
+
+        function unflipCards() {
+            lockBoard = true;
+            setTimeout(() => {
+                flippedCards[0].classList.remove('flipped');
+                flippedCards[0].innerText = '❓';
+                flippedCards[1].classList.remove('flipped');
+                flippedCards[1].innerText = '❓';
+                flippedCards = [];
+                lockBoard = false;
+            }, 1000);
+        }
+
+        return { init };
+    })();
+
+    /** PWA SERVICE WORKER REGISTRATION **/
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js')
+            .then(() => console.log('SW registered successfully.'))
+            .catch(err => console.log('SW registration failed:', err));
+        });
+    }
+</script>
+</body>
+</html>
