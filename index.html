@@ -222,6 +222,7 @@
                 </div>
                 <button id="fire-btn" onclick="TankGame.fire()">FIRE</button>
             </div>
+            <p style="position: absolute; bottom: 90px; color: #fff; font-size: 0.8rem; text-shadow: 1px 1px 0 #000; pointer-events: none;">Use A/D keys to move your tank</p>
         </div>
     </div>
 
@@ -316,6 +317,9 @@
         let particles = [];
         let wind = 0;
         const gravity = 0.2;
+        
+        // Key controls for driving the tank
+        const tankKeys = { a: false, d: false };
 
         function resize() {
             let container = document.getElementById('tank-container');
@@ -338,9 +342,10 @@
             resize();
             generateTerrain();
             
+            // Added originalX to restrict movement to 3.5 tank widths (3.5 * 30 = 105px)
             tanks = [
-                { id: 1, x: canvas.width * 0.15, y: 0, w: 30, h: 15, hp: 100, color: '#3498db', angle: 45, power: 50 },
-                { id: 2, x: canvas.width * 0.85, y: 0, w: 30, h: 15, hp: 100, color: '#e74c3c', angle: 135, power: 50 }
+                { id: 1, x: canvas.width * 0.15, originalX: canvas.width * 0.15, y: 0, w: 30, h: 15, hp: 100, color: '#3498db', angle: 45, power: 50 },
+                { id: 2, x: canvas.width * 0.85, originalX: canvas.width * 0.85, y: 0, w: 30, h: 15, hp: 100, color: '#e74c3c', angle: 135, power: 50 }
             ];
             
             tanks.forEach(t => t.y = terrain[Math.floor(t.x)] - t.h);
@@ -531,9 +536,37 @@
             }
         }
 
+        // Keyboard listeners for AWSD tank movement
+        window.addEventListener('keydown', e => {
+            if (App.currentView !== 'tank') return;
+            if (e.key.toLowerCase() === 'a') tankKeys.a = true;
+            if (e.key.toLowerCase() === 'd') tankKeys.d = true;
+        });
+        window.addEventListener('keyup', e => {
+            if (App.currentView !== 'tank') return;
+            if (e.key.toLowerCase() === 'a') tankKeys.a = false;
+            if (e.key.toLowerCase() === 'd') tankKeys.d = false;
+        });
+
         function loop() {
             if (!gameActive) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Handle Tank Movement for Player 1
+            if (currentTurn === 0 && !projectile) {
+                let t = tanks[0];
+                let speed = 1.5;
+                if (tankKeys.a) t.x -= speed;
+                if (tankKeys.d) t.x += speed;
+
+                // Restrict movement to 3.5 tank widths (105 pixels)
+                if (t.x < t.originalX - 105) t.x = t.originalX - 105;
+                if (t.x > t.originalX + 105) t.x = t.originalX + 105;
+
+                // Keep tank inside canvas bounds
+                if (t.x < 15) t.x = 15;
+                if (t.x > canvas.width - 15) t.x = canvas.width - 15;
+            }
 
             // Sky
             ctx.fillStyle = '#87CEEB';
@@ -547,8 +580,8 @@
             ctx.lineTo(canvas.width, canvas.height);
             ctx.fill();
 
-            // Terrain Dirt
-            ctx.fillStyle = '#8e44ad';
+            // Terrain Dirt (Changed to Green)
+            ctx.fillStyle = '#1e8449'; 
             ctx.globalCompositeOperation = 'source-atop';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.globalCompositeOperation = 'source-over';
@@ -581,6 +614,34 @@
                 ctx.lineTo(t.x + Math.cos(rad) * 15, t.y - 2 - Math.sin(rad) * 15);
                 ctx.stroke();
             });
+
+            // Draw Upward Trajectory Line (Aiming Guide)
+            if (!projectile && gameActive) {
+                let activeT = tanks[currentTurn];
+                let rad = (Math.PI / 180) * activeT.angle;
+                let vel = (activeT.power / 100) * 15;
+                let simX = activeT.x;
+                let simY = activeT.y - 5;
+                let simVx = Math.cos(rad) * vel;
+                let simVy = -Math.sin(rad) * vel;
+
+                ctx.beginPath();
+                ctx.moveTo(simX, simY);
+                ctx.setLineDash([5, 5]);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.lineWidth = 2;
+
+                // Simulate physics only while moving upwards (simVy < 0)
+                while(simVy < 0 && simX >= 0 && simX <= canvas.width && simY >= 0) {
+                    simVx += wind;
+                    simVy += gravity;
+                    simX += simVx;
+                    simY += simVy;
+                    ctx.lineTo(simX, simY);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset dash
+            }
 
             // Update & Draw Projectile
             if (projectile) {
@@ -669,7 +730,7 @@
         }
 
         function resetBall() {
-            // FIX: Spawn on the right (AI side) and serve left (Human side) at a slower speed
+            // Spawn on the right (AI side) and serve left (Human side) at a slower speed
             ball.x = canvas.width - 40; 
             ball.y = canvas.height / 2;
             ball.speed = 3; 

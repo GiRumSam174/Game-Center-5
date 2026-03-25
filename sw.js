@@ -1,4 +1,4 @@
-const CACHE_NAME = 'game-center-v5';
+const CACHE_NAME = 'game-center-v5.1';
 const urlsToCache = [
     './GameCenter5.html',
     './manifest.json',
